@@ -297,16 +297,15 @@ type AsciiEffectProps = {
   mousePos?: Vector2
 }
 
-// Module-level variables for state management
-let _time = 0
-let _deltaAccumulator = 0
-let _cellSize = 9
-let _invert = false
-let _colorMode = true
-let _asciiStyle = 0
-let _mousePos = new Vector2(0, 0)
+export class AsciiEffectImpl extends Effect {
+  private time = 0
+  private deltaAccumulator = 0
+  private cellSize = 9
+  private invert = false
+  private colorMode = true
+  private asciiStyle = 0
+  private mousePos = new Vector2(0, 0)
 
-class AsciiEffectImpl extends Effect {
   constructor(options: AsciiEffectOptions) {
     const {
       cellSize = 9,
@@ -354,41 +353,95 @@ class AsciiEffectImpl extends Effect {
       ]),
     })
 
-    _cellSize = cellSize
-    _invert = invert
-    _colorMode = color
-    _asciiStyle = style
-    _mousePos = mousePos
+    this.cellSize = cellSize
+    this.invert = invert
+    this.colorMode = color
+    this.asciiStyle = style
+    this.mousePos.copy(mousePos)
+    this.uniforms.get("mousePos")!.value = this.mousePos
   }
 
   setSize(width: number, height: number) {
     this.uniforms.get("resolution")?.value.set(width, height)
   }
 
-  update(
-    renderer: unknown,
-    inputBuffer: unknown,
-    deltaTime: number
-  ) {
+  setOptions({
+    cellSize,
+    invert,
+    color,
+    style,
+    resolution,
+    mousePos,
+    postfx = {},
+  }: Required<AsciiEffectOptions>) {
+    this.cellSize = cellSize
+    this.invert = invert
+    this.colorMode = color
+    this.asciiStyle = style
+
+    this.uniforms.get("cellSize")!.value = cellSize
+    this.uniforms.get("invert")!.value = invert
+    this.uniforms.get("colorMode")!.value = color
+    this.uniforms.get("asciiStyle")!.value = style
+    this.uniforms.get("resolution")!.value.copy(resolution)
+    this.setMousePosition(mousePos)
+    this.uniforms.get("scanlineIntensity")!.value =
+      postfx.scanlineIntensity ?? 0
+    this.uniforms.get("scanlineCount")!.value = postfx.scanlineCount ?? 200
+    this.uniforms.get("targetFPS")!.value = postfx.targetFPS ?? 0
+    this.uniforms.get("jitterIntensity")!.value = postfx.jitterIntensity ?? 0
+    this.uniforms.get("jitterSpeed")!.value = postfx.jitterSpeed ?? 1
+    this.uniforms.get("mouseGlowEnabled")!.value =
+      postfx.mouseGlowEnabled ?? false
+    this.uniforms.get("mouseGlowRadius")!.value =
+      postfx.mouseGlowRadius ?? 200
+    this.uniforms.get("mouseGlowIntensity")!.value =
+      postfx.mouseGlowIntensity ?? 1.5
+    this.uniforms.get("vignetteIntensity")!.value =
+      postfx.vignetteIntensity ?? 0
+    this.uniforms.get("vignetteRadius")!.value = postfx.vignetteRadius ?? 0.8
+    this.uniforms.get("colorPalette")!.value = postfx.colorPalette ?? 0
+    this.uniforms.get("curvature")!.value = postfx.curvature ?? 0
+    this.uniforms.get("aberrationStrength")!.value =
+      postfx.aberrationStrength ?? 0
+    this.uniforms.get("noiseIntensity")!.value = postfx.noiseIntensity ?? 0
+    this.uniforms.get("noiseScale")!.value = postfx.noiseScale ?? 1
+    this.uniforms.get("noiseSpeed")!.value = postfx.noiseSpeed ?? 1
+    this.uniforms.get("waveAmplitude")!.value = postfx.waveAmplitude ?? 0
+    this.uniforms.get("waveFrequency")!.value = postfx.waveFrequency ?? 10
+    this.uniforms.get("waveSpeed")!.value = postfx.waveSpeed ?? 1
+    this.uniforms.get("glitchIntensity")!.value = postfx.glitchIntensity ?? 0
+    this.uniforms.get("glitchFrequency")!.value = postfx.glitchFrequency ?? 0
+    this.uniforms.get("brightnessAdjust")!.value =
+      postfx.brightnessAdjust ?? 0
+    this.uniforms.get("contrastAdjust")!.value = postfx.contrastAdjust ?? 1
+  }
+
+  setMousePosition(mousePos: Vector2) {
+    this.mousePos.copy(mousePos)
+    this.uniforms.get("mousePos")!.value = this.mousePos
+  }
+
+  update(renderer: unknown, inputBuffer: unknown, deltaTime: number) {
     const targetFPS = this.uniforms.get("targetFPS")?.value
 
     if (targetFPS > 0) {
       const frameDuration = 1 / targetFPS
-      _deltaAccumulator += deltaTime
-      if (_deltaAccumulator >= frameDuration) {
-        _time += frameDuration
-        _deltaAccumulator = _deltaAccumulator % frameDuration
+      this.deltaAccumulator += deltaTime
+      if (this.deltaAccumulator >= frameDuration) {
+        this.time += frameDuration
+        this.deltaAccumulator = this.deltaAccumulator % frameDuration
       }
     } else {
-      _time += deltaTime
+      this.time += deltaTime
     }
 
-    this.uniforms.get("time")!.value = _time
-    this.uniforms.get("cellSize")!.value = _cellSize
-    this.uniforms.get("invert")!.value = _invert
-    this.uniforms.get("colorMode")!.value = _colorMode
-    this.uniforms.get("asciiStyle")!.value = _asciiStyle
-    this.uniforms.get("mousePos")!.value = _mousePos
+    this.uniforms.get("time")!.value = this.time
+    this.uniforms.get("cellSize")!.value = this.cellSize
+    this.uniforms.get("invert")!.value = this.invert
+    this.uniforms.get("colorMode")!.value = this.colorMode
+    this.uniforms.get("asciiStyle")!.value = this.asciiStyle
+    this.uniforms.get("mousePos")!.value = this.mousePos
   }
 }
 
@@ -413,12 +466,6 @@ export const AsciiEffect = forwardRef<AsciiEffectImpl, AsciiEffectProps>(
     }
     const styleNum = styleMap[style] || 0
 
-    _cellSize = cellSize
-    _invert = invert
-    _colorMode = color
-    _asciiStyle = styleNum
-    _mousePos = mousePos
-
     const effect = useMemo(
       () =>
         new AsciiEffectImpl({
@@ -434,48 +481,15 @@ export const AsciiEffect = forwardRef<AsciiEffectImpl, AsciiEffectProps>(
     )
 
     useEffect(() => {
-      effect.uniforms.get("cellSize")!.value = cellSize
-      effect.uniforms.get("invert")!.value = invert
-      effect.uniforms.get("colorMode")!.value = color
-      effect.uniforms.get("asciiStyle")!.value = styleNum
-      effect.uniforms.get("resolution")!.value = resolution
-      effect.uniforms.get("mousePos")!.value = mousePos
-      effect.uniforms.get("scanlineIntensity")!.value =
-        postfx.scanlineIntensity ?? 0
-      effect.uniforms.get("scanlineCount")!.value = postfx.scanlineCount ?? 200
-      effect.uniforms.get("targetFPS")!.value = postfx.targetFPS ?? 0
-      effect.uniforms.get("jitterIntensity")!.value =
-        postfx.jitterIntensity ?? 0
-      effect.uniforms.get("jitterSpeed")!.value = postfx.jitterSpeed ?? 1
-      effect.uniforms.get("mouseGlowEnabled")!.value =
-        postfx.mouseGlowEnabled ?? false
-      effect.uniforms.get("mouseGlowRadius")!.value =
-        postfx.mouseGlowRadius ?? 200
-      effect.uniforms.get("mouseGlowIntensity")!.value =
-        postfx.mouseGlowIntensity ?? 1.5
-      effect.uniforms.get("vignetteIntensity")!.value =
-        postfx.vignetteIntensity ?? 0
-      effect.uniforms.get("vignetteRadius")!.value =
-        postfx.vignetteRadius ?? 0.8
-      effect.uniforms.get("colorPalette")!.value = postfx.colorPalette ?? 0
-      effect.uniforms.get("curvature")!.value = postfx.curvature ?? 0
-      effect.uniforms.get("aberrationStrength")!.value =
-        postfx.aberrationStrength ?? 0
-      effect.uniforms.get("noiseIntensity")!.value =
-        postfx.noiseIntensity ?? 0
-      effect.uniforms.get("noiseScale")!.value = postfx.noiseScale ?? 1
-      effect.uniforms.get("noiseSpeed")!.value = postfx.noiseSpeed ?? 1
-      effect.uniforms.get("waveAmplitude")!.value = postfx.waveAmplitude ?? 0
-      effect.uniforms.get("waveFrequency")!.value = postfx.waveFrequency ?? 10
-      effect.uniforms.get("waveSpeed")!.value = postfx.waveSpeed ?? 1
-      effect.uniforms.get("glitchIntensity")!.value =
-        postfx.glitchIntensity ?? 0
-      effect.uniforms.get("glitchFrequency")!.value =
-        postfx.glitchFrequency ?? 0
-      effect.uniforms.get("brightnessAdjust")!.value =
-        postfx.brightnessAdjust ?? 0
-      effect.uniforms.get("contrastAdjust")!.value =
-        postfx.contrastAdjust ?? 1
+      effect.setOptions({
+        cellSize,
+        invert,
+        color,
+        style: styleNum,
+        postfx,
+        resolution,
+        mousePos,
+      })
     }, [
       cellSize,
       color,

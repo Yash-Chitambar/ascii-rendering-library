@@ -228,6 +228,7 @@ export function AsciiPlayground() {
         src={source.src}
         type={source.type}
         settings={toAsciiSettings(settings)}
+        preset="playground"
       />
 
       <div className="stage-topbar">
